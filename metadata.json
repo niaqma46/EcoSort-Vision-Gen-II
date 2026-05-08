@@ -1,0 +1,12 @@
+{
+  "name": "EcoSort Vision Gen-2",
+  "description": "An AI-powered recycling detection and incentive platform featuring Gemini 2.0 vision detection, real-time gamified rewards, and environmental impact tracking for sustainable campuses.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "AI Vision Detection",
+    "Real-time Rewards",
+    "Environmental Analytics"
+  ]
+}

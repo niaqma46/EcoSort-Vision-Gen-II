@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "User profile for a student participant.",
+      "type": "object",
+      "properties": {
+        "student_id": { "type": "string", "description": "Unique university student ID." },
+        "full_name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "points_balance": { "type": "integer", "description": "Current redeemable points." },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["student_id", "full_name", "email", "points_balance"]
+    },
+    "RecyclableItem": {
+      "title": "Recyclable Item",
+      "description": "Definition of a supported recyclable category.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "points": { "type": "integer" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] }
+      },
+      "required": ["name", "points", "status"]
+    },
+    "Transaction": {
+      "title": "Recycling Transaction",
+      "description": "Record of a detection and point award.",
+      "type": "object",
+      "properties": {
+        "student_uid": { "type": "string", "description": "Firebase Auth UID of the student." },
+        "item_id": { "type": "string", "description": "ID of the recycled item type." },
+        "item_name": { "type": "string" },
+        "points_earned": { "type": "integer" },
+        "confidence": { "type": "number" },
+        "image_url": { "type": "string", "format": "uri" },
+        "status": { "type": "string", "enum": ["verified", "pending", "rejected"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["student_uid", "item_id", "points_earned", "status", "created_at"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Item available for redemption.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "points_required": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "description": { "type": "string" },
+        "image_url": { "type": "string", "format": "uri" },
+        "status": { "type": "string", "enum": ["active", "inactive"] }
+      },
+      "required": ["name", "points_required", "stock", "status"]
+    },
+    "Redemption": {
+      "title": "Redemption",
+      "description": "Record of a reward being claimed.",
+      "type": "object",
+      "properties": {
+        "student_uid": { "type": "string" },
+        "reward_id": { "type": "string" },
+        "reward_name": { "type": "string" },
+        "points_used": { "type": "integer" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["student_uid", "reward_id", "points_used", "created_at"]
+    }
+  },
+  "firestore": {
+    "students/{student_uid}": {
+      "schema": "Student",
+      "description": "Student profiles indexed by Auth UID."
+    },
+    "recyclable_items/{item_id}": {
+      "schema": "RecyclableItem",
+      "description": "List of supported items and their point values."
+    },
+    "transactions/{transaction_id}": {
+      "schema": "Transaction",
+      "description": "History of all recycling events."
+    },
+    "rewards/{reward_id}": {
+      "schema": "Reward",
+      "description": "Catalog of available rewards."
+    },
+    "redemptions/{redemption_id}": {
+      "schema": "Redemption",
+      "description": "History of student redemptions."
+    }
+  }
+}

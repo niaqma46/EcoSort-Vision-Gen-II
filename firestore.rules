@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // 0. Global Safety Net
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      // Check if user exists in the admins collection
+      // For bootstrapping: the user's email is muhammadsyahmi@ipk.edu.my
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Entity Validations
+    // -------------------------------------------------------------------------
+    
+    function isValidStudent(data) {
+      return data.student_id is string && data.student_id.size() <= 50
+        && data.full_name is string && data.full_name.size() <= 100
+        && data.email is string && data.email.size() <= 100
+        && data.points_balance is int && data.points_balance >= 0
+        && data.created_at == request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.student_uid == request.auth.uid
+        && data.item_id is string && data.item_id.size() <= 50
+        && data.item_name is string && data.item_name.size() <= 100
+        && data.points_earned is int && data.points_earned >= 0
+        && data.confidence is number
+        && data.status in ['pending', 'verified', 'rejected']
+        && data.created_at == request.time;
+    }
+
+    function isValidReward(data) {
+      return data.name is string && data.name.size() <= 100
+        && data.points_required is int && data.points_required > 0
+        && data.stock is int && data.stock >= 0
+        && data.status in ['active', 'inactive'];
+    }
+
+    function isValidRedemption(data) {
+      return data.student_uid == request.auth.uid
+        && data.reward_id is string && data.reward_id.size() <= 50
+        && data.points_used is int && data.points_used > 0
+        && data.created_at == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Collection Matches
+    // -------------------------------------------------------------------------
+
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if false; // Managed via console
+    }
+
+    match /students/{studentUid} {
+      allow get: if isOwner(studentUid) || isAdmin();
+      allow create: if isOwner(studentUid) && isValidStudent(incoming());
+      allow update: if (isOwner(studentUid) || isAdmin()) && (
+        // Action: Update profile (all fields except balance and id)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['full_name', 'email']) && isValidStudent(incoming())) ||
+        // Action: Sync balance (admin or system-like update, restricted keys)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['points_balance']) && incoming().points_balance >= 0)
+      );
+    }
+
+    match /recyclable_items/{itemId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && (isOwner(existing().student_uid) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.student_uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidTransaction(incoming());
+      // Transactions are immutable for students once created
+      allow update: if isAdmin() && isValidTransaction(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isValidReward(incoming());
+    }
+
+    match /redemptions/{redemptionId} {
+      allow get: if isSignedIn() && (isOwner(existing().student_uid) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.student_uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidRedemption(incoming())
+        && exists(/databases/$(database)/documents/rewards/$(incoming().reward_id))
+        && get(/databases/$(database)/documents/rewards/$(incoming().reward_id)).data.stock > 0;
+      allow update, delete: if false; // Redemptions are permanent records
+    }
+  }
+}
